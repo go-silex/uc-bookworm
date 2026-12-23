@@ -173,7 +173,10 @@ function mergeLibraries(base, extra) {
             || (s.startedAt && t.startedAt === s.startedAt));
       if (!dup) b.sessions.push({ ...s });
     }
-    b.sessions = sortSessions(b.sessions);
+    /* Dans l'autre sens, c'est la base qui peut être en retard : la même
+       lecture, terminée hors ligne ici, y est encore en cours. */
+    b.sessions = sortSessions(b.sessions.filter(s => s.finishedAt
+      || !b.sessions.some(t => t.finishedAt && t.id === s.id)));
   }
   out.forEach(b => delete b.noCover); // d'anciennes données serveur peuvent le porter
   return out;
