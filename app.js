@@ -161,6 +161,16 @@ function mergeLibraries(base, extra) {
     // resté en arrière, qui pousse ses livres sans l'avis, ne l'efface donc
     // que jusqu'au prochain démarrage de celui qui l'avait donné.
     if (!ratingOf(b) && ratingOf(x)) b.rating = ratingOf(x);
+    /* La base peut être en retard : la même lecture, terminée hors ligne
+       ici, y est encore en cours. La version terminée prend sa place, avant
+       tout le reste. Si une ligne en cours de même identifiant existe aussi
+       ici, ou une terminée là-bas, c'est une lecture rouverte : on garde. */
+    b.sessions = b.sessions.map(t => {
+      const mine = x.sessions.filter(s => s.id === t.id);
+      const late = !t.finishedAt && mine.length && mine.every(s => s.finishedAt)
+        && !b.sessions.some(s => s.finishedAt && s.id === t.id);
+      return late ? { ...mine[0] } : t;
+    });
     for (const s of x.sessions) {
       /* Une lecture encore en cours ici est peut-être la même, terminée
          ailleurs : on la reconnaît à son identifiant ou à sa date de
@@ -173,10 +183,7 @@ function mergeLibraries(base, extra) {
             || (s.startedAt && t.startedAt === s.startedAt));
       if (!dup) b.sessions.push({ ...s });
     }
-    /* Dans l'autre sens, c'est la base qui peut être en retard : la même
-       lecture, terminée hors ligne ici, y est encore en cours. */
-    b.sessions = sortSessions(b.sessions.filter(s => s.finishedAt
-      || !b.sessions.some(t => t.finishedAt && t.id === s.id)));
+    b.sessions = sortSessions(b.sessions);
   }
   out.forEach(b => delete b.noCover); // d'anciennes données serveur peuvent le porter
   return out;
