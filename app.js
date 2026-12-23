@@ -33,7 +33,9 @@ const SEED = [
 
 /* ── État ──────────────────────────────────────────────────── */
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+/* L'identifiant fait foi entre appareils (mergeLibraries) : Math.random()
+   ne part que de 32 bits sur Safari, deux livres pourraient partager le même. */
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, '0')).join('');
 /* Date du jour en heure locale, jamais en UTC : `toISOString()` datait de
    la veille tout ce qui se commençait entre minuit et 2 h du matin. */
 const today = () => {
