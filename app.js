@@ -833,7 +833,7 @@ function openDetail(id, silent) {
             <h4>${ordinal(i + 1)} lecture</h4>
             <p>${fmtDate(s.startedAt)} → ${fmtDate(s.finishedAt)}</p>
           </span>
-          <button class="aside press" data-drop="${esc(s.id)}">Retirer</button>
+          <button class="aside press" data-drop="${i}">Retirer</button>
         </div>`).join('')}
     </div>` : '';
 
@@ -861,7 +861,9 @@ function openDetail(id, silent) {
     if (e.target.closest('[data-close]')) return close(detail);
     const drop = e.target.closest('[data-drop]')?.dataset.drop;
     if (drop) {
-      b.sessions = b.sessions.filter(s => s.id !== drop);
+      // Par position, pas par identifiant : deux lignes peuvent partager le
+      // même (une lecture datée différemment sur deux appareils).
+      b.sessions = b.sessions.filter(s => s !== done[drop]);
       return commit();
     }
 
@@ -914,7 +916,7 @@ function openEditor(id, toNote) {
   let sess = b.sessions.map(s => ({ ...s }));
 
   const sessRow = (s, i) => `
-    <div class="sess" data-sess="${esc(s.id)}">
+    <div class="sess" data-sess="${i}">
       <span class="meta">
         <h4>${s.finishedAt ? `${ordinal(i + 1)} lecture` : 'Lecture en cours'}</h4>
         <span class="dates">
@@ -922,7 +924,7 @@ function openEditor(id, toNote) {
           <input type="date" data-k="finishedAt" value="${esc(s.finishedAt)}" aria-label="Fin">
         </span>
       </span>
-      <button class="sess-del press" data-drop="${esc(s.id)}" aria-label="Retirer cette lecture">${icon.trash}</button>
+      <button class="sess-del press" data-drop="${i}" aria-label="Retirer cette lecture">${icon.trash}</button>
     </div>`;
 
   dropGlass(sheet);
@@ -980,7 +982,7 @@ function openEditor(id, toNote) {
   /* Les dates saisies ne vivent que dans le DOM : on les relit avant
      toute opération qui redessine la liste. */
   const readDates = () => list.querySelectorAll('.sess').forEach(row => {
-    const s = sess.find(x => x.id === row.dataset.sess);
+    const s = sess[row.dataset.sess];
     if (!s) return;
     s.startedAt = row.querySelector('[data-k="startedAt"]').value || null;
     s.finishedAt = row.querySelector('[data-k="finishedAt"]').value || null;
@@ -1007,7 +1009,7 @@ function openEditor(id, toNote) {
     }
 
     const drop = e.target.closest('[data-drop]');
-    if (drop) { readDates(); sess = sess.filter(s => s.id !== drop.dataset.drop); return drawSessions(); }
+    if (drop) { readDates(); sess.splice(drop.dataset.drop, 1); return drawSessions(); }
 
     if (e.target.closest('#e-add')) {
       readDates();
