@@ -83,7 +83,8 @@ const normTitle = s => {
   const raw = s.toLowerCase().normalize('NFD').replace(/\p{Variation_Selector}/gu, '').trim();
   const t = raw
     .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1') // é → e, mais й reste distinct de и
-    .replace(/(?:[^\p{L}\p{M}\p{N}]|[\u02bb\u02bc])+/gu, ' ') // ʻ ʼ : apostrophes classées comme lettres
+    .replace(/(\p{Script=Cyrillic})\u02bc/gu, '$1 ') // ʼ : apostrophe en ukrainien, lettre ailleurs
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
   return /[\p{L}\p{N}]/u.test(t) ? t : raw; // titre fait de seuls symboles
 };
