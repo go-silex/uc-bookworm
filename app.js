@@ -517,7 +517,7 @@ function viewLecture() {
       <div class="deck-wrap">
         <div class="deck" id="deck">
           ${reading.map((b, k) => `
-            <button class="hero" data-open="${b.id}" style="--p:${k}" aria-label="${esc(b.title)}">
+            <button class="hero" data-open="${esc(b.id)}" style="--p:${k}" aria-label="${esc(b.title)}">
               <span class="cover">${coverHTML(b, 'L')}</span>
             </button>`).join('')}
         </div>
@@ -539,7 +539,7 @@ function viewLecture() {
     ${want.length ? `
       <div class="rail">
         ${want.map(b => `
-          <button class="item press" data-open="${b.id}">
+          <button class="item press" data-open="${esc(b.id)}">
             <span class="cover">${coverHTML(b)}</span>
             <h4>${esc(b.title)}</h4>
             <p>${esc(b.author)}</p>
@@ -636,7 +636,7 @@ function viewBibli() {
               <div class="ch-scroll">
                 <div class="grid">
                   ${list.map(b => `
-                    <button class="item press" data-open="${b.id}" aria-label="${esc(b.title)}">
+                    <button class="item press" data-open="${esc(b.id)}" aria-label="${esc(b.title)}">
                       <span class="cover">${coverHTML(b)}</span>
                     </button>`).join('')}
                 </div>
@@ -680,7 +680,7 @@ function initChapters() {
 function gridHTML(list, emptyText) {
   if (!list.length) return `<p class="empty">${emptyText}</p>`;
   return `<div class="grid">${list.map(b => `
-    <button class="item press" data-open="${b.id}">
+    <button class="item press" data-open="${esc(b.id)}">
       <span class="cover">${coverHTML(b)}</span>
       <h4>${esc(b.title)}</h4>
       <p>${esc(b.author)}</p>
@@ -711,17 +711,17 @@ function viewHistorique() {
   return `
     ${headHTML('Historique')}
     <div class="years" id="ychips">
-      ${years.map(y => `<button class="year-chip press" data-year="${y}" aria-selected="${y === openYear}">${y}</button>`).join('')}
+      ${years.map(y => `<button class="year-chip press" data-year="${esc(y)}" aria-selected="${y === openYear}">${esc(y)}</button>`).join('')}
     </div>
     <div class="ypages" id="ypages">
       ${years.map(y => {
         const list = all.filter(e => e.session.finishedAt.startsWith(y));
         return `
-          <section class="ypage" data-ypage="${y}">
-            <h2 class="section">${plural(list.length, 'lecture')} en ${y}</h2>
+          <section class="ypage" data-ypage="${esc(y)}">
+            <h2 class="section">${plural(list.length, 'lecture')} en ${esc(y)}</h2>
             <div class="scroll"><div class="rows">
               ${list.map(e => `
-                <button class="row press" data-open="${e.book.id}">
+                <button class="row press" data-open="${esc(e.book.id)}">
                   <span class="cover">${coverHTML(e.book)}</span>
                   <span class="meta">
                     <h4>${esc(e.book.title)}${e.total > 1 ? `<span class="tag">${ordinal(e.nth)} lecture</span>` : ''}</h4>
@@ -828,7 +828,7 @@ function openDetail(id, silent) {
             <h4>${ordinal(i + 1)} lecture</h4>
             <p>${fmtDate(s.startedAt)} → ${fmtDate(s.finishedAt)}</p>
           </span>
-          <button class="aside press" data-drop="${s.id}">Retirer</button>
+          <button class="aside press" data-drop="${esc(s.id)}">Retirer</button>
         </div>`).join('')}
     </div>` : '';
 
@@ -909,15 +909,15 @@ function openEditor(id, toNote) {
   let sess = b.sessions.map(s => ({ ...s }));
 
   const sessRow = (s, i) => `
-    <div class="sess" data-sess="${s.id}">
+    <div class="sess" data-sess="${esc(s.id)}">
       <span class="meta">
         <h4>${s.finishedAt ? `${ordinal(i + 1)} lecture` : 'Lecture en cours'}</h4>
         <span class="dates">
-          <input type="date" data-k="startedAt" value="${s.startedAt || ''}" aria-label="Début">
-          <input type="date" data-k="finishedAt" value="${s.finishedAt || ''}" aria-label="Fin">
+          <input type="date" data-k="startedAt" value="${esc(s.startedAt)}" aria-label="Début">
+          <input type="date" data-k="finishedAt" value="${esc(s.finishedAt)}" aria-label="Fin">
         </span>
       </span>
-      <button class="sess-del press" data-drop="${s.id}" aria-label="Retirer cette lecture">${icon.trash}</button>
+      <button class="sess-del press" data-drop="${esc(s.id)}" aria-label="Retirer cette lecture">${icon.trash}</button>
     </div>`;
 
   dropGlass(sheet);
@@ -1143,7 +1143,7 @@ async function searchBooks(term, box) {
     <button class="row press" data-pick="${encodeURIComponent(JSON.stringify(item))}">
       <span class="cover">${coverHTML(item)}</span>
       <span class="meta"><h4>${esc(item.title)}</h4><p>${esc(item.author)}</p></span>
-      <span class="aside">${item.year}</span>
+      <span class="aside">${esc(item.year)}</span>
     </button>`).join('')}</div>`;
 }
 
