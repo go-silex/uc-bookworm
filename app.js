@@ -47,7 +47,7 @@ const today = () => {
    reviendraient s'inviter sur chaque nouvel appareil. */
 let seeded = false;
 
-let books = load();
+let books = load().map(uniqueSessionIds);
 let tab = 'lecture';
 let openDeck = GENRES[0].id;
 let openYear = null;
@@ -144,6 +144,22 @@ function mergeNotes(a, b) {
   return a + '\n\n' + b;
 }
 
+/* Une même lecture, datée différemment sur deux appareils, donne deux
+   lignes : chacune doit avoir son identifiant, sinon retirer ou dater
+   l'une touche aussi l'autre. Le nouveau se déduit de l'ancien, sans
+   hasard : deux appareils qui réparent chacun de leur côté doivent
+   tomber sur le même. */
+function uniqueSessionIds(b) {
+  const seen = new Set();
+  const sessions = b.sessions.map(s => {
+    let id = s.id;
+    while (seen.has(id)) id += '-2';
+    seen.add(id);
+    return id === s.id ? s : { ...s, id };
+  });
+  return { ...b, sessions };
+}
+
 /* Union de deux bibliothèques : livres réunis par titre, lectures
    réunies par date de fin — rien n'est perdu, rien n'est doublé. */
 function mergeLibraries(base, extra) {
@@ -175,19 +191,8 @@ function mergeLibraries(base, extra) {
     }
     b.sessions = sortSessions(b.sessions);
   }
-  for (const b of out) {
-    delete b.noCover; // d'anciennes données serveur peuvent le porter
-    /* Une même lecture, datée différemment sur deux appareils, donne deux
-       lignes : chacune doit avoir son identifiant, sinon retirer ou dater
-       l'une touche aussi l'autre. */
-    const seen = new Set();
-    b.sessions = b.sessions.map(s => {
-      const own = seen.has(s.id) ? { ...s, id: uid() } : s;
-      seen.add(own.id);
-      return own;
-    });
-  }
-  return out;
+  out.forEach(b => delete b.noCover); // d'anciennes données serveur peuvent le porter
+  return out.map(uniqueSessionIds);
 }
 
 async function boot() {
