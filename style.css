@@ -60,6 +60,9 @@ input, textarea { font: inherit; color: inherit; background: none; border: 0; ou
   scrollbar-width: none;
 }
 #view::-webkit-scrollbar { display: none; }
+/* Un geste attend la réponse du serveur (whenSynced). */
+#view { transition: opacity .2s var(--ease); }
+body[aria-busy="true"] #view { opacity: .55; }
 
 .page {
   flex: 0 0 100%; min-width: 100%;

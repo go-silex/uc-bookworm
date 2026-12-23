@@ -191,10 +191,38 @@ function mergeLibraries(base, extra) {
   return out;
 }
 
+/* Rien ne se modifie avant la réponse du serveur : elle remplace `books`,
+   donc un geste fait entre-temps serait annulé, et une fiche déjà ouverte
+   tiendrait l'ancien livre. On garde le dernier geste, et on le joue une
+   fois la bibliothèque à jour. */
+let synced = false;
+let afterSync = null;
+
+function whenSynced(fn) {
+  if (synced) return fn();
+  afterSync = fn;
+  document.body.setAttribute('aria-busy', 'true');
+}
+
+function openGate() {
+  synced = true;
+  document.body.removeAttribute('aria-busy');
+  const fn = afterSync;
+  afterSync = null;
+  fn?.();
+}
+
 async function boot() {
   let status = 0;
+  // Au-delà de 10 s, on travaille en local plutôt que de faire attendre.
+  // Pas d'AbortSignal.timeout() : Safari 15 ne le connaît pas.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 10000);
   try {
-    const res = await fetch('api/library', { headers: pwd ? { authorization: 'Bearer ' + pwd } : {} });
+    const res = await fetch('api/library', {
+      headers: pwd ? { authorization: 'Bearer ' + pwd } : {},
+      signal: abort.signal,
+    });
     status = res.status;
     if (res.ok) {
       const j = await res.json();
@@ -206,12 +234,13 @@ async function boot() {
       save();
       render();
       resolveCovers();
-      return;
+      return openGate();
     }
-  } catch (e) {}
+  } catch (e) {} finally { clearTimeout(timer); }
 
-  if (status === 401) showLock();
+  if (status === 401) return showLock();
   // 501 / 404 / hors ligne : on reste en mode local.
+  openGate();
 }
 
 function showLock() {
@@ -235,6 +264,7 @@ function showLock() {
     pwd = v; err.textContent = '…';
     try {
       const j = await apiCall('GET');
+      if (synced) return; // validé deux fois : la première réponse a suffi
       localStorage.setItem(KEY_PWD, pwd);
       syncOn = true;
       if (Array.isArray(j.books) && j.books.length) {
@@ -245,7 +275,10 @@ function showLock() {
       lock.remove();
       render();
       resolveCovers();
+      openGate();
     } catch (e) {
+      // Déverrouillé, mais l'affichage a échoué : ne pas rester en attente.
+      if (!lock.isConnected) return openGate();
       pwd = localStorage.getItem(KEY_PWD) || '';
       err.textContent = e.status === 401 ? 'Mot de passe incorrect.' : 'Connexion impossible. Réessayez.';
     }
@@ -1471,7 +1504,7 @@ function stepGenre(item, suggested) {
 
 /* ── Événements globaux ────────────────────────────────────── */
 
-tabbar.querySelector('#add').onclick = () => openSheet();
+tabbar.querySelector('#add').onclick = () => whenSynced(() => openSheet());
 
 function closeMenu() { document.querySelectorAll('.menu-pop, .menu-scrim').forEach(el => el.remove()); }
 
@@ -1500,7 +1533,9 @@ function openMenu() {
   };
   pop.querySelector('#wipe').onclick = () => {
     closeMenu();
-    if (confirm('Effacer tous les livres ? Cette action est définitive.')) { seeded = false; books = []; save(); render(); }
+    whenSynced(() => {
+      if (confirm('Effacer tous les livres ? Cette action est définitive.')) { seeded = false; books = []; save(); render(); }
+    });
   };
 
   document.body.append(scrim, pop);
@@ -1531,10 +1566,12 @@ document.addEventListener('click', e => {
     return;
   }
 
-  if (e.target.closest('[data-add]')) return openSheet();
+  if (e.target.closest('[data-add]')) return whenSynced(() => openSheet());
 
   const open = e.target.closest('[data-open]');
-  if (open) return openDetail(open.dataset.open);
+  // Si la fusion a changé son identifiant (première synchronisation), rien ne
+  // s'ouvre : chercher par titre pourrait ouvrir un autre livre.
+  if (open) return whenSynced(() => openDetail(open.dataset.open));
 
   const tick = e.target.closest('[data-tick]');
   if (tick) {
