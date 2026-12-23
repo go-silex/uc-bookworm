@@ -202,11 +202,14 @@ function openGate() {
 
 async function boot() {
   let status = 0;
+  // Au-delà de 10 s, on travaille en local plutôt que de faire attendre.
+  // Pas d'AbortSignal.timeout() : Safari 15 ne le connaît pas.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 10000);
   try {
-    // Au-delà de 10 s, on travaille en local plutôt que de faire attendre.
     const res = await fetch('api/library', {
       headers: pwd ? { authorization: 'Bearer ' + pwd } : {},
-      signal: AbortSignal.timeout(10000),
+      signal: abort.signal,
     });
     status = res.status;
     if (res.ok) {
@@ -221,7 +224,7 @@ async function boot() {
       resolveCovers();
       return openGate();
     }
-  } catch (e) {}
+  } catch (e) {} finally { clearTimeout(timer); }
 
   if (status === 401) return showLock();
   // 501 / 404 / hors ligne : on reste en mode local.
@@ -262,7 +265,8 @@ function showLock() {
       resolveCovers();
       openGate();
     } catch (e) {
-      if (synced) return;
+      // Déverrouillé, mais l'affichage a échoué : ne pas rester en attente.
+      if (!lock.isConnected) return openGate();
       pwd = localStorage.getItem(KEY_PWD) || '';
       err.textContent = e.status === 401 ? 'Mot de passe incorrect.' : 'Connexion impossible. Réessayez.';
     }
@@ -1554,10 +1558,11 @@ document.addEventListener('click', e => {
 
   const open = e.target.closest('[data-open]');
   if (open) {
-    // La fusion peut changer l'identifiant du livre touché : son titre reste.
-    const { id, title } = byId(open.dataset.open) || {};
+    // La fusion peut changer l'identifiant du livre touché. Titre et auteur
+    // le retrouvent ; sinon rien ne s'ouvre, plutôt qu'un autre livre.
+    const { id, title, author } = byId(open.dataset.open) || {};
     return whenSynced(() => {
-      const b = byId(id) || books.find(x => x.title === title);
+      const b = byId(id) || books.find(x => x.title === title && x.author === author);
       if (b) openDetail(b.id);
     });
   }
