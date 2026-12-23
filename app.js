@@ -175,7 +175,18 @@ function mergeLibraries(base, extra) {
     }
     b.sessions = sortSessions(b.sessions);
   }
-  out.forEach(b => delete b.noCover); // d'anciennes données serveur peuvent le porter
+  for (const b of out) {
+    delete b.noCover; // d'anciennes données serveur peuvent le porter
+    /* Une même lecture, datée différemment sur deux appareils, donne deux
+       lignes : chacune doit avoir son identifiant, sinon retirer ou dater
+       l'une touche aussi l'autre. */
+    const seen = new Set();
+    b.sessions = b.sessions.map(s => {
+      const own = seen.has(s.id) ? { ...s, id: uid() } : s;
+      seen.add(own.id);
+      return own;
+    });
+  }
   return out;
 }
 
@@ -188,7 +199,7 @@ async function boot() {
       const j = await res.json();
       syncOn = true;
       if (Array.isArray(j.books) && j.books.length) {
-        books = seeded ? j.books : mergeLibraries(j.books, books);
+        books = mergeLibraries(j.books, seeded ? [] : books);
         seeded = false;
       }
       save();
@@ -226,7 +237,7 @@ function showLock() {
       localStorage.setItem(KEY_PWD, pwd);
       syncOn = true;
       if (Array.isArray(j.books) && j.books.length) {
-        books = seeded ? j.books : mergeLibraries(j.books, books);
+        books = mergeLibraries(j.books, seeded ? [] : books);
         seeded = false;
       }
       save();
