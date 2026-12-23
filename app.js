@@ -159,7 +159,11 @@ function mergeNotes(a, b) {
 function mergeLibraries(base, extra) {
   const out = base.map(b => ({ ...b, sessions: [...b.sessions] }));
   for (const x of extra) {
-    const b = out.find(o => normTitle(o.title) === normTitle(x.title));
+    // Même identifiant, même livre, même si son titre a été corrigé ailleurs.
+    // Le titre ne sert qu'à défaut, ou à départager d'anciens doublons.
+    const twins = x.id ? out.filter(o => o.id === x.id) : [];
+    const titled = o => normTitle(o.title) === normTitle(x.title);
+    const b = twins.find(titled) || twins[0] || out.find(titled);
     if (!b) { out.push(x); continue; }
     b.favorite = b.favorite || x.favorite;
     b.shortlist = b.shortlist || x.shortlist;

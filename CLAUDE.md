@@ -39,7 +39,7 @@ Les sections de `app.js`, dans l'ordre : constantes et `SEED` → état et `load
 ### Les pièges
 
 - **`save()` déclenche une écriture réseau** via `pushSoon()`. L'appeler dans une boucle est coûteux — le debounce à échéance (900 ms, plafond 5 s) est là pour ça, ne le contourne pas.
-- **`mergeLibraries()` ne doit jamais perdre de données.** Elle réunit par titre normalisé (`normTitle()`, qui doit garder les lettres de toutes les écritures) et par `finishedAt`. Toute modification ici mérite d'être testée à deux appareils.
+- **`mergeLibraries()` ne doit jamais perdre de données.** Elle réunit les livres par identifiant, sinon par titre normalisé (`normTitle()`, qui doit garder les lettres de toutes les écritures), et les lectures par `finishedAt`. Toute modification ici mérite d'être testée à deux appareils.
 - **Rien ne se modifie avant la réponse du serveur** : elle remplace `books`. Toute entrée vers une modification (fiche, ajout, effacement) passe par `whenSynced()`, qui la joue une fois la bibliothèque à jour, ou au bout de 10 s sans réponse.
 - **Les chemins sont relatifs** (`api/library`, `./sw.js`, `./manifest.json`) : l'app tourne ainsi depuis n'importe quel sous-dossier, y compris servie en local. Ne les repasse pas en absolu.
 - **L'écran de mot de passe ne protège que l'API.** Tout ce qui est dans le code source est public. Ne mets jamais de donnée personnelle dans `app.js` — c'est arrivé, ça a fuité.
