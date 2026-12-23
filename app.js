@@ -161,6 +161,17 @@ function mergeLibraries(base, extra) {
     // resté en arrière, qui pousse ses livres sans l'avis, ne l'efface donc
     // que jusqu'au prochain démarrage de celui qui l'avait donné.
     if (!ratingOf(b) && ratingOf(x)) b.rating = ratingOf(x);
+    /* La base peut être en retard : la même lecture, terminée hors ligne
+       ici, y est encore en cours. La version terminée prend sa place, avant
+       tout le reste. Si une autre ligne partage son identifiant là-bas, ou
+       une ligne en cours ici, c'est une lecture rouverte : on garde. */
+    const had = b.sessions;
+    b.sessions = had.map(t => {
+      const mine = x.sessions.filter(s => s.id === t.id);
+      const late = !t.finishedAt && mine.length && mine.every(s => s.finishedAt)
+        && !had.some(s => s !== t && s.id === t.id);
+      return late ? { ...mine[0] } : t;
+    });
     for (const s of x.sessions) {
       /* Une lecture encore en cours ici est peut-être la même, terminée
          ailleurs : on la reconnaît à son identifiant ou à sa date de
@@ -168,7 +179,8 @@ function mergeLibraries(base, extra) {
          inachevée à côté de la version terminée, et le livre repartait
          « en cours » — jusque sur le serveur, donc pour toujours. */
       const dup = s.finishedAt
-        ? b.sessions.some(t => t.finishedAt === s.finishedAt)
+        // Deux lectures d'ici finies le même jour ne sont pas des doublons.
+        ? b.sessions.some(t => t.finishedAt === s.finishedAt && (t.id === s.id || had.includes(t)))
         : b.sessions.some(t => !t.finishedAt || t.id === s.id
             || (s.startedAt && t.startedAt === s.startedAt));
       if (!dup) b.sessions.push({ ...s });
