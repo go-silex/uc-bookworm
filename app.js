@@ -33,7 +33,9 @@ const SEED = [
 
 /* ── État ──────────────────────────────────────────────────── */
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+/* L'identifiant fait foi entre appareils (mergeLibraries) : Math.random()
+   ne part que de 32 bits sur Safari, deux livres pourraient partager le même. */
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, '0')).join('');
 /* Date du jour en heure locale, jamais en UTC : `toISOString()` datait de
    la veille tout ce qui se commençait entre minuit et 2 h du matin. */
 const today = () => {
@@ -77,7 +79,17 @@ function load() {
 
 /* Comparaison de titres tolérante (casse, accents, ponctuation) : sert à
    réunir un même livre venu de deux appareils. */
-const normTitle = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normTitle = s => {
+  // Toutes les écritures, pas seulement a-z : sinon « 罪と罰 » et « 雪国 »
+  // se réduisent tous deux à rien, et la fusion en perd un.
+  const raw = s.toLowerCase().normalize('NFD').replace(/\p{Variation_Selector}/gu, '').trim();
+  const t = raw
+    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1') // é → e, mais й reste distinct de и
+    .replace(/(\p{Script=Cyrillic})\u02bc/gu, '$1 ') // ʼ : apostrophe en ukrainien, lettre ailleurs
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+  return /[\p{L}\p{N}]/u.test(t) ? t : raw; // titre fait de seuls symboles
+};
 
 /* `noCover` n'est jamais persisté (voir stripNoCover) : un livre sans
    couverture retente sa chance à chaque session, jamais en boucle. */
@@ -149,7 +161,11 @@ function mergeNotes(a, b) {
 function mergeLibraries(base, extra) {
   const out = base.map(b => ({ ...b, sessions: [...b.sessions] }));
   for (const x of extra) {
-    const b = out.find(o => normTitle(o.title) === normTitle(x.title));
+    // Même identifiant, même livre, même si son titre a été corrigé ailleurs.
+    // Le titre ne sert qu'à défaut, ou à départager d'anciens doublons.
+    const twins = x.id ? out.filter(o => o.id === x.id) : [];
+    const titled = o => normTitle(o.title) === normTitle(x.title);
+    const b = twins.find(titled) || twins[0] || out.find(titled);
     if (!b) { out.push(x); continue; }
     b.favorite = b.favorite || x.favorite;
     b.shortlist = b.shortlist || x.shortlist;
