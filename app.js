@@ -80,8 +80,12 @@ function load() {
 const normTitle = s => {
   // Toutes les écritures, pas seulement a-z : sinon « 罪と罰 » et « 雪国 »
   // se réduisent tous deux à rien, et la fusion en perd un.
-  const t = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
-  return /[\p{L}\p{N}]/u.test(t) ? t : s.trim(); // titre fait de seuls symboles
+  const raw = s.toLowerCase().normalize('NFD').replace(/\p{Variation_Selector}/gu, '').trim();
+  const t = raw
+    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1') // é → e, mais й reste distinct de и
+    .replace(/(?:[^\p{L}\p{M}\p{N}]|[\u02bb\u02bc])+/gu, ' ') // ʻ ʼ : apostrophes classées comme lettres
+    .trim();
+  return /[\p{L}\p{N}]/u.test(t) ? t : raw; // titre fait de seuls symboles
 };
 
 /* `noCover` n'est jamais persisté (voir stripNoCover) : un livre sans
