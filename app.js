@@ -1557,15 +1557,9 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-add]')) return whenSynced(() => openSheet());
 
   const open = e.target.closest('[data-open]');
-  if (open) {
-    // La fusion peut changer l'identifiant du livre touché. Titre et auteur
-    // le retrouvent ; sinon rien ne s'ouvre, plutôt qu'un autre livre.
-    const { id, title, author } = byId(open.dataset.open) || {};
-    return whenSynced(() => {
-      const b = byId(id) || books.find(x => x.title === title && x.author === author);
-      if (b) openDetail(b.id);
-    });
-  }
+  // Si la fusion a changé son identifiant (première synchronisation), rien ne
+  // s'ouvre : chercher par titre pourrait ouvrir un autre livre.
+  if (open) return whenSynced(() => openDetail(open.dataset.open));
 
   const tick = e.target.closest('[data-tick]');
   if (tick) {
