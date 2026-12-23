@@ -48,6 +48,9 @@ const today = () => {
 let seeded = false;
 
 let books = load();
+/* La bibliothèque telle qu'à l'ouverture : c'est en la comparant qu'on
+   retrouve ce qui a été touché avant la réponse du serveur. */
+const atLaunch = { books: structuredClone(books), seeded };
 let tab = 'lecture';
 let openDeck = GENRES[0].id;
 let openYear = null;
@@ -179,21 +182,82 @@ function mergeLibraries(base, extra) {
   return out;
 }
 
+/* Le même livre dans une autre liste. Le titre fait foi, comme dans la
+   fusion ; l'identifiant départage deux titres que normTitle() confond. */
+function twin(list, b) {
+  const same = list.filter(o => normTitle(o.title) === normTitle(b.title));
+  return same.find(o => o.id === b.id) || same[0];
+}
+
+/* Fusionne, puis reporte ce qui a changé ici depuis l'ouverture. Sans ça,
+   la version du serveur, qui prime dans la fusion, effacerait un geste
+   fait pendant qu'on l'attendait. */
+function replayEdits(remote, was, now) {
+  // Une note retouchée depuis ne doit pas revenir dans son ancien état.
+  const out = mergeLibraries(remote, was.map(p =>
+    now.some(c => c.id === p.id && c.note !== p.note) ? { ...p, note: undefined } : p));
+  const lost = [];
+  // Appariés d'avance : un titre corrigé ne doit pas en désigner un autre.
+  for (const [p, m] of was.map(p => [p, twin(out, p)])) {
+    const c = now.find(x => x.id === p.id);
+    if (!c) { if (!twin(now, p)) lost.push(m); continue; }
+
+    for (const k of ['title', 'author', 'cover', 'genre', 'favorite', 'shortlist', 'note', 'rating']) {
+      if (c[k] === p[k]) continue;
+      // Une couverture trouvée toute seule ne remplace pas celle du serveur.
+      if (k === 'cover' && !p.cover && m.cover) continue;
+      // Le serveur a une autre note : on réunit, on ne tranche pas.
+      const v = k === 'note' && m.note !== p.note ? mergeNotes(m.note, c.note) : c[k];
+      if (v === undefined || v === '') delete m[k]; else m[k] = v;
+    }
+
+    const has = (list, s) => list.some(t => t.id === s.id && t.startedAt === s.startedAt && t.finishedAt === s.finishedAt);
+    const gone = p.sessions.filter(s => !has(c.sessions, s));
+    const added = c.sessions.filter(s => !has(p.sessions, s));
+    if (!gone.length && !added.length) continue;
+    // Mêmes repères que la fusion : date de fin, sinon identifiant ou début.
+    const same = (s, t) => s.finishedAt ? t.finishedAt === s.finishedAt
+      : !t.finishedAt && (t.id === s.id || (s.startedAt && t.startedAt === s.startedAt));
+    const kept = m.sessions.filter(t => !gone.some(s => same(s, t)));
+    m.sessions = sortSessions([...kept, ...added.filter(s => !kept.some(t => same(s, t)))]);
+  }
+  return out.filter(b => !lost.includes(b));
+}
+
+/* Seule entrée de la bibliothèque du serveur. Un éditeur ouvert tient
+   encore l'ancien livre : on attend qu'il se ferme (voir close()). */
+let waiting = null;
+
+function adoptLibrary(remote) {
+  if (!sheet.hidden) { waiting = { remote }; return; }
+  waiting = null;
+  syncOn = true;
+  if (Array.isArray(remote) && remote.length) {
+    // La démo n'est pas une bibliothèque : seuls les livres ajoutés comptent.
+    const was = atLaunch.seeded ? [] : atLaunch.books;
+    const now = books;
+    const open = openBook && byId(openBook);
+    const added = now.filter(b => !atLaunch.books.some(p => p.id === b.id));
+    books = mergeLibraries(replayEdits(remote, was, now), added);
+    seeded = false;
+    // La fiche ouverte tient elle aussi l'ancien livre.
+    if (open) {
+      const b = twin(books, open);
+      if (b) openDetail(b.id, true); else close(detail);
+    }
+  }
+  save();
+  render();
+  resolveCovers();
+}
+
 async function boot() {
   let status = 0;
   try {
     const res = await fetch('api/library', { headers: pwd ? { authorization: 'Bearer ' + pwd } : {} });
     status = res.status;
     if (res.ok) {
-      const j = await res.json();
-      syncOn = true;
-      if (Array.isArray(j.books) && j.books.length) {
-        books = seeded ? j.books : mergeLibraries(j.books, books);
-        seeded = false;
-      }
-      save();
-      render();
-      resolveCovers();
+      adoptLibrary((await res.json()).books);
       return;
     }
   } catch (e) {}
@@ -224,15 +288,8 @@ function showLock() {
     try {
       const j = await apiCall('GET');
       localStorage.setItem(KEY_PWD, pwd);
-      syncOn = true;
-      if (Array.isArray(j.books) && j.books.length) {
-        books = seeded ? j.books : mergeLibraries(j.books, books);
-        seeded = false;
-      }
-      save();
+      adoptLibrary(j.books);
       lock.remove();
-      render();
-      resolveCovers();
     } catch (e) {
       pwd = localStorage.getItem(KEY_PWD) || '';
       err.textContent = e.status === 401 ? 'Mot de passe incorrect.' : 'Connexion impossible. Réessayez.';
@@ -897,6 +954,7 @@ function close(el) {
   el.hidden = true;
   el.classList.remove('enter');
   if (el === detail) openBook = null;
+  if (el === sheet && waiting) adoptLibrary(waiting.remote);
 }
 
 /* ── Modifier un livre ─────────────────────────────────────────
