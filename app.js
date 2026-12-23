@@ -283,6 +283,11 @@ function historyEntries() {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* esc() ne suffit pas dans un url('…') : le navigateur décode l'attribut
+   avant de lire le CSS, et une apostrophe y fermerait la chaîne. */
+const cssUrl = s => String(s).replace(/['\\\n\r\f]/g, c =>
+  '%' + c.charCodeAt(0).toString(16).padStart(2, '0'));
+
 const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 const fmtDate = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
 const fmtMonth = d => d ? new Date(d + 'T12:00').toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') : '';
@@ -348,14 +353,14 @@ function coverHTML(book, size = 'M') {
 
   // En grand : la version M (souvent déjà en cache) sert de fond
   // pendant que la L arrive.
-  const low = size === 'L' ? ` style="background-image:url('${esc(coverURL(book.cover, 'M'))}');background-size:cover;background-position:center"` : '';
+  const low = size === 'L' ? ` style="background-image:url('${esc(cssUrl(coverURL(book.cover, 'M')))}');background-size:cover;background-position:center"` : '';
   return fallback + `<img src="${esc(coverURL(book.cover, size))}"${low} alt="" loading="lazy" decoding="async">`;
 }
 
 /* Remplace en place les couvertures d'un livre, sans re-rendre la vue :
    le défilement et les gestes en cours ne sont jamais interrompus. */
 function patchCover(b) {
-  view.querySelectorAll(`[data-open="${b.id}"] .cover`).forEach(c => {
+  view.querySelectorAll(`[data-open="${CSS.escape(b.id)}"] .cover`).forEach(c => {
     c.innerHTML = coverHTML(b, c.closest('.hero') ? 'L' : 'M');
   });
 }
@@ -749,7 +754,7 @@ function initYears() {
     openYear = y;
     const chips = document.getElementById('ychips');
     chips?.querySelectorAll('[data-year]').forEach(c => c.setAttribute('aria-selected', c.dataset.year === y));
-    const chip = chips?.querySelector(`[data-year="${y}"]`);
+    const chip = chips?.querySelector(`[data-year="${CSS.escape(y)}"]`);
     if (chip) chips.scrollTo({ left: chip.offsetLeft - chips.clientWidth / 2 + chip.offsetWidth / 2, behavior: 'smooth' });
   };
 }
