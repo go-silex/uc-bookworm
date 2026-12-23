@@ -77,7 +77,12 @@ function load() {
 
 /* Comparaison de titres tolérante (casse, accents, ponctuation) : sert à
    réunir un même livre venu de deux appareils. */
-const normTitle = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normTitle = s => {
+  // Toutes les écritures, pas seulement a-z : sinon « 罪と罰 » et « 雪国 »
+  // se réduisent tous deux à rien, et la fusion en perd un.
+  const t = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  return /[\p{L}\p{N}]/u.test(t) ? t : s.trim(); // titre fait de seuls symboles
+};
 
 /* `noCover` n'est jamais persisté (voir stripNoCover) : un livre sans
    couverture retente sa chance à chaque session, jamais en boucle. */
